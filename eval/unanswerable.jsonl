@@ -1,0 +1,15 @@
+{"question": "What is the request limit on the Pro plan?", "kind": "near-miss"}
+{"question": "How often must SSH keys be rotated?", "kind": "near-miss"}
+{"question": "What uptime is guaranteed on the Free plan?", "kind": "near-miss"}
+{"question": "What is the maximum file size accepted by the batch import endpoint?", "kind": "near-miss"}
+{"question": "Which monitoring tool sends the on-call pages?", "kind": "near-miss"}
+{"question": "Which cloud provider hosts the primary database?", "kind": "near-miss"}
+{"question": "How long does a postmortem review meeting last?", "kind": "near-miss"}
+{"question": "What is the minimum password length for employee accounts?", "kind": "near-miss"}
+{"question": "Do contractors receive the yearly learning budget?", "kind": "near-miss"}
+{"question": "Who approves conference costs that go over the learning budget?", "kind": "near-miss"}
+{"question": "How many vacation days do employees get per year?", "kind": "off-topic"}
+{"question": "How long is parental leave?", "kind": "off-topic"}
+{"question": "Which programming languages does the backend use?", "kind": "off-topic"}
+{"question": "Where is the company headquartered?", "kind": "off-topic"}
+{"question": "What is the dress code at the office?", "kind": "off-topic"}

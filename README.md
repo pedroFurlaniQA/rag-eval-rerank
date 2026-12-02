@@ -20,14 +20,49 @@ to position 1 for 5 more questions out of 30.
 The corpus is small and synthetic, so read these numbers as a working demonstration of the
 method, not as a benchmark. Reproduce them with `python -m rag ingest` and `python -m rag eval`.
 
+### Abstention
+
+A RAG system that always answers will answer confidently from the wrong chunk. `ask`
+abstains, without calling the LLM, when the best re-ranked chunk scores below
+`ABSTAIN_MIN_SCORE`. `eval` calibrates that threshold on the 30 answerable questions plus
+15 in `eval/unanswerable.jsonl` that the corpus does not answer:
+
+| Threshold | Answerable answered | Unanswerable answered |
+|-----------|---------------------|-----------------------|
+| none      | 1.000               | 1.000                 |
+| 1.86      | 0.967               | 0.200                 |
+
+The gate catches all 5 off-topic questions ("Where is the company headquartered?") and 7 of
+the 10 near-misses. The 3 it lets through are near-misses that share most of their words
+with a real passage ("How often must SSH keys be rotated?" vs. the API key rotation rule).
+A relevance score cannot tell those apart, so they fall to the second line of defence: the
+prompt makes the model reply exactly "I don't know." when the context lacks the answer, and
+the trace records whether that happened. The one answerable question it blocks is a
+paraphrase ("text message codes" for "SMS codes"), a vocabulary gap that hybrid retrieval
+or query rewriting would target.
+
+With 45 questions the threshold is a rough calibration; re-run `eval` after changing the
+corpus, chunking or re-ranker.
+
+### Traces
+
+Every `ask` appends one JSON line to `traces/<date>.jsonl`: the first-stage candidates and
+their scores, the chunks sent to the LLM, the answer, the chunk ids it cited (and any cited
+id that was not in the context), whether and why it abstained, and the time each stage took.
+That is what tells a retrieval failure (the right chunk is not in `context`) from a
+generation failure (it is, and the answer is still wrong). Timings of the first call in a
+process include loading the models.
+
 ## Architecture
 
 ```
 docs -> chunk -> embed -> Chroma
                             |
-query -> embed -> top-20 ---+--> cross-encoder re-rank -> top-5 -> LLM answer with citations
-                    |                    |
-                    +---- evaluate: Hit@1 / Recall@k / MRR / nDCG, with and without re-ranking
+query -> embed -> top-20 ---+--> cross-encoder re-rank -> top-5 -> score gate -> LLM answer with citations
+                    |                    |                              |
+                    |                    |                              +---- trace: traces/<date>.jsonl
+                    +---- evaluate: Hit@1 / Recall@k / MRR / nDCG, with and without re-ranking,
+                          and coverage vs. false answers for each abstention threshold
 ```
 
 | Stage      | Choice                                   | Module              |
@@ -37,6 +72,8 @@ query -> embed -> top-20 ---+--> cross-encoder re-rank -> top-5 -> LLM answer wi
 | Store      | Chroma, cosine distance, persisted       | `src/rag/store.py`  |
 | Re-ranking | `ms-marco-MiniLM-L-6-v2` cross-encoder   | `src/rag/rerank.py` |
 | Generation | Any LiteLLM model, answers cite chunk ids | `src/rag/generate.py` |
+| Abstention | Re-ranker score gate + exact "I don't know." reply | `src/rag/pipeline.py` |
+| Tracing    | One JSON line per question               | `src/rag/trace.py`  |
 | Evaluation | Metrics and comparison runner            | `src/rag/evaluate.py` |
 
 ## How the evaluation works
@@ -86,6 +123,8 @@ add the matching API key.
 - [x] Cross-encoder re-ranking
 - [x] Labelled eval set and comparison runner
 - [x] CLI: `ingest`, `ask`, `eval`
+- [x] Per-question traces (candidates, context, answer, citations, stage timings)
+- [x] Abstention gate calibrated on unanswerable questions
 - [ ] Answer faithfulness check with an LLM judge
 - [ ] Hybrid retrieval (BM25 + dense) as a third row in the results table
 - [ ] Larger, real-world corpus
